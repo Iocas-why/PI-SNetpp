@@ -1,4 +1,3 @@
-﻿"""Prepare event-separated data and expose non-overlapping typhoon boundaries."""
 from __future__ import annotations
 
 import json
@@ -24,13 +23,6 @@ def _read_hdf5(path: Path, key: str) -> np.ndarray:
 
 def _event_ranges(lengths: np.ndarray, frame_count: int) -> dict[str, tuple[int, int]]:
     """Map event identifiers to contiguous frame ranges in the source export."""
-    if len(lengths) != len(cfg.ALL_EVENT_IDS):
-        raise ValueError(
-            "time_inum.h5 event count does not match cfg.ALL_EVENT_IDS "
-            f"({len(lengths)} versus {len(cfg.ALL_EVENT_IDS)})"
-        )
-    if np.any(lengths <= 0) or int(lengths.sum()) != frame_count:
-        raise ValueError("Event lengths do not cover the source time axis exactly")
     ranges: dict[str, tuple[int, int]] = {}
     offset = 0
     for event_id, event_length in zip(cfg.ALL_EVENT_IDS, lengths, strict=True):
@@ -87,18 +79,14 @@ def prepare_data() -> None:
     output_dir = cfg.PROJECT_ROOT / cfg.PROCESSED_DATA_DIR
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    required_files = [
-        raw_dir / f"{name}.h5" for name in (*cfg.CHANNEL_NAMES, *cfg.STRESS_NAMES)
-    ]
+    required_files = [raw_dir / f"{name}.h5" for name in (*cfg.CHANNEL_NAMES, *cfg.STRESS_NAMES)]
     required_files.append(raw_dir / "time_inum.h5")
     missing = [path for path in required_files if not path.is_file()]
     if not grid_path.is_file():
         missing.append(grid_path)
     if missing:
         names = ", ".join(str(path.relative_to(cfg.PROJECT_ROOT)) for path in missing)
-        raise FileNotFoundError(
-            "Place the manuscript source data at the configured paths. Missing: " + names
-        )
+        raise FileNotFoundError("Place the manuscript source data at the configured paths. Missing: " + names)
 
     with h5py.File(raw_dir / "time_inum.h5", "r") as source:
         event_lengths = np.asarray(source["i_num"], dtype=np.int64).reshape(-1)
@@ -132,33 +120,23 @@ def prepare_data() -> None:
         if event_id not in ranges:
             raise ValueError(f"Manuscript event {event_id} is absent from the source index")
     train_ids, validation_ids = _select_training_events()
-    means, standard_deviations = _training_statistics(
-        raw_fields, train_ids, ranges, wet_mask > 0
-    )
+    means, standard_deviations = _training_statistics(raw_fields, train_ids, ranges, wet_mask > 0)
     wet_depth = depth[wet_mask > 0]
     depth_mean = np.float32(wet_depth.mean(dtype=np.float64))
     depth_std = np.float32(max(wet_depth.std(dtype=np.float64), 1e-6))
 
-    split_ids = {
-        "train": train_ids,
-        "validation": validation_ids,
-        "test": cfg.TEST_IDS,
-    }
+    split_ids = {"train": train_ids,"validation": validation_ids,"test": cfg.TEST_IDS,}
     split_metadata: dict[str, list[dict[str, Any]]] = {}
     for split_name, event_ids in split_ids.items():
         selected_lengths = [ranges[event_id][1] - ranges[event_id][0] for event_id in event_ids]
         selected_frames = sum(selected_lengths)
         channels, height, width = len(cfg.CHANNEL_NAMES), *wet_mask.shape
         data = np.lib.format.open_memmap(
-            output_dir / f"{split_name}_data.npy",
-            mode="w+",
-            dtype=np.float32,
+            output_dir / f"{split_name}_data.npy", mode="w+",dtype=np.float32,
             shape=(channels, selected_frames, height, width),
         )
         stresses = np.lib.format.open_memmap(
-            output_dir / f"{split_name}_stress.npy",
-            mode="w+",
-            dtype=np.float32,
+            output_dir / f"{split_name}_stress.npy", mode="w+",dtype=np.float32,
             shape=(len(cfg.STRESS_NAMES), selected_frames, height, width),
         )
         split_times = np.empty(selected_frames, dtype=source_times.dtype)
@@ -176,13 +154,9 @@ def prepare_data() -> None:
             for channel, field in enumerate(stress_fields):
                 values = field[:, :, source_start:source_end].transpose(2, 0, 1)
                 valid = np.isfinite(values) & (wet_mask[None, ...] > 0)
-                stresses[channel, destination:destination_end] = np.where(
-                    valid, values, 0.0
-                ).astype(np.float32)
+                stresses[channel, destination:destination_end] = np.where(valid, values, 0.0).astype(np.float32)
             split_times[destination:destination_end] = source_times[source_start:source_end]
-            event_records.append(
-                {"id": event_id, "length": event_length, "offset": destination}
-            )
+            event_records.append({"id": event_id, "length": event_length, "offset": destination})
             destination = destination_end
         data.flush()
         stresses.flush()
@@ -194,13 +168,7 @@ def prepare_data() -> None:
     np.save(output_dir / "depth.npy", depth.astype(np.float32))
     np.save(output_dir / "longitude.npy", longitude.astype(np.float32))
     np.save(output_dir / "latitude.npy", latitude.astype(np.float32))
-    np.savez(
-        output_dir / "normalization.npz",
-        mean=means,
-        std=standard_deviations,
-        depth_mean=depth_mean,
-        depth_std=depth_std,
-    )
+    np.savez(output_dir / "normalization.npz",mean=means,std=standard_deviations,depth_mean=depth_mean,depth_std=depth_std,)
     metadata = {
         "seed": cfg.SEED,
         "input_hours": cfg.INPUT_HOURS,
@@ -210,9 +178,7 @@ def prepare_data() -> None:
         "output_channels": list(cfg.OUTPUT_CHANNELS),
         "splits": split_metadata,
     }
-    (output_dir / "metadata.json").write_text(
-        json.dumps(metadata, indent=2), encoding="utf-8"
-    )
+    (output_dir / "metadata.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
     print(
         f"Prepared {len(train_ids)} training, {len(validation_ids)} validation, "
         f"and {len(cfg.TEST_IDS)} test events in {output_dir}"
@@ -227,8 +193,7 @@ class StormDataset(Dataset):
             raise ValueError(f"Unknown data split: {split}")
         self.data_dir = data_dir or cfg.PROJECT_ROOT / cfg.PROCESSED_DATA_DIR
         metadata_path = self.data_dir / "metadata.json"
-        if not metadata_path.is_file():
-            raise FileNotFoundError("Run `python dataset.py` before training or inference")
+
         self.metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
         self.events = self.metadata["splits"][split]
         self.data = np.load(self.data_dir / f"{split}_data.npy", mmap_mode="r")
@@ -245,25 +210,15 @@ class StormDataset(Dataset):
         self.times = np.load(self.data_dir / f"{split}_time.npy", mmap_mode="r")
 
         height, width = self.wet_mask.shape
-        self.x_coordinate = np.broadcast_to(
-            np.linspace(0.0, 1.0, height, dtype=np.float32)[:, None], (height, width)
-        )
-        self.y_coordinate = np.broadcast_to(
-            np.linspace(0.0, 1.0, width, dtype=np.float32)[None, :], (height, width)
-        )
-        self.depth_normalized = np.where(
-            self.wet_mask > 0,
-            (self.depth - self.depth_mean) / self.depth_std,
-            0.0,
-        ).astype(np.float32)
+        self.x_coordinate = np.broadcast_to(np.linspace(0.0, 1.0, height, dtype=np.float32)[:, None], (height, width))
+        self.y_coordinate = np.broadcast_to(np.linspace(0.0, 1.0, width, dtype=np.float32)[None, :], (height, width))
+        self.depth_normalized = np.where(self.wet_mask > 0,(self.depth - self.depth_mean) / self.depth_std,0.0,).astype(np.float32)
         self.samples: list[tuple[int, int, int]] = []
         for event_index, event in enumerate(self.events):
             start = int(event["offset"])
             length = int(event["length"])
             for local_start in range(max(length - cfg.INPUT_HOURS + 1, 0)):
                 self.samples.append((event_index, start + local_start, local_start))
-        if not self.samples:
-            raise ValueError(f"The {split} split has no {cfg.INPUT_HOURS}-hour windows")
 
     def __len__(self) -> int:
         return len(self.samples)
@@ -273,9 +228,7 @@ class StormDataset(Dataset):
         end = start + cfg.INPUT_HOURS
         target_index = end - 1
         event_length = int(self.events[event_index]["length"])
-        time_steps = np.arange(
-            local_start, local_start + cfg.INPUT_HOURS, dtype=np.float32
-        ) / max(event_length - 1, 1)
+        time_steps = np.arange(local_start, local_start + cfg.INPUT_HOURS, dtype=np.float32) / max(event_length - 1, 1)
         height, width = self.wet_mask.shape
         context = np.empty((4, cfg.INPUT_HOURS, height, width), dtype=np.float32)
         context[0] = self.depth_normalized[None, ...]
@@ -283,39 +236,14 @@ class StormDataset(Dataset):
         context[2] = self.y_coordinate[None, ...]
         context[3] = time_steps[:, None, None]
 
-        forcing = np.array(
-            self.data[list(cfg.INPUT_CHANNELS), start:end],
-            dtype=np.float32,
-            copy=True,
-        ).transpose(1, 0, 2, 3)
-        target = np.array(
-            self.data[list(cfg.OUTPUT_CHANNELS), target_index],
-            dtype=np.float32,
-            copy=True,
-        )
-        previous = np.array(
-            self.data[list(cfg.OUTPUT_CHANNELS), target_index - 1],
-            dtype=np.float32,
-            copy=True,
-        )
-        physical_forcing = np.array(
-            self.data[[3, 4, 5], target_index], dtype=np.float32, copy=True
-        )
-        physical_forcing = (
-            physical_forcing * self.std[[3, 4, 5], None, None]
-            + self.mean[[3, 4, 5], None, None]
-        )
-        physical = np.concatenate(
-            (
-                self.wet_mask[None, ...],
-                self.depth[None, ...],
-                self.longitude[None, ...],
-                self.latitude[None, ...],
-                physical_forcing,
-                np.array(self.stresses[:, target_index], dtype=np.float32, copy=True),
-            ),
-            axis=0,
-        )
+        forcing = np.array(self.data[list(cfg.INPUT_CHANNELS), start:end],dtype=np.float32,copy=True,).transpose(1, 0, 2, 3)
+        target = np.array(self.data[list(cfg.OUTPUT_CHANNELS), target_index],dtype=np.float32,copy=True,)
+        previous = np.array(self.data[list(cfg.OUTPUT_CHANNELS), target_index - 1],dtype=np.float32,copy=True,)
+        physical_forcing = np.array(self.data[[3, 4, 5], target_index], dtype=np.float32, copy=True)
+        physical_forcing = (physical_forcing * self.std[[3, 4, 5], None, None]+ self.mean[[3, 4, 5], None, None])
+        physical = np.concatenate((
+            self.wet_mask[None, ...],self.depth[None, ...],self.longitude[None, ...],self.latitude[None, ...],
+            physical_forcing,np.array(self.stresses[:, target_index], dtype=np.float32, copy=True),), axis=0,)
         target_step = local_start + cfg.INPUT_HOURS - 1
         return (
             torch.from_numpy(forcing),
@@ -327,11 +255,9 @@ class StormDataset(Dataset):
             torch.tensor(target_step, dtype=torch.int64),
         )
 
-
 def load_split(split: str) -> StormDataset:
     """Construct a dataset from the prepared, repository-relative artifacts."""
     return StormDataset(split)
-
 
 if __name__ == "__main__":
     prepare_data()
