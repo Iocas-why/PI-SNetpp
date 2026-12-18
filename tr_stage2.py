@@ -13,7 +13,7 @@ from tqdm import tqdm
 import cfg
 from dataset import load_split
 from loss import PhysicsInformedLoss
-from models.unet_plus import Pred_model
+from models.SNetpp import Pred_model
 
 
 def set_seed(seed: int) -> None:
