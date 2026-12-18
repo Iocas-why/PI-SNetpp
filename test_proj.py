@@ -15,9 +15,7 @@ from dataset import load_split
 from models.SNetpp import Pred_model
 
 
-def regression_metrics(
-    prediction: np.ndarray, target: np.ndarray, valid_mask: np.ndarray
-) -> dict[str, float | None]:
+def regression_metrics(prediction: np.ndarray, target: np.ndarray, valid_mask: np.ndarray) -> dict[str, float | None]:
     """Calculate RMSE, MAE, and Pearson correlation over selected samples."""
     valid = np.broadcast_to(valid_mask, prediction.shape)
     valid = valid & np.isfinite(prediction) & np.isfinite(target)
@@ -42,12 +40,10 @@ def regression_metrics(
 
 
 def build_model(dataset, device: torch.device) -> Pred_model:
-    """Instantiate the Stage 2 architecture for the prepared grid."""
     _, _, height, width = dataset.data.shape
     model = Pred_model(
         input_size=(len(cfg.INPUT_CHANNELS), cfg.INPUT_HOURS, height, width),
-        out_chans=len(cfg.OUTPUT_CHANNELS),
-        dropout_prob=cfg.DROPOUT_RATE,
+        out_chans=len(cfg.OUTPUT_CHANNELS), dropout_prob=cfg.DROPOUT_RATE,
     )
     return model.to(device)
 
@@ -56,21 +52,9 @@ def main() -> None:
     """Run inference, save fields, and report full-domain and peak statistics."""
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     test_data = load_split("test")
-    loader = DataLoader(
-        test_data,
-        batch_size=cfg.BATCH_SIZE,
-        shuffle=False,
-        num_workers=cfg.NUM_WORKERS,
-        pin_memory=device.type == "cuda",
-    )
+    loader = DataLoader(test_data,batch_size=cfg.BATCH_SIZE,shuffle=False,num_workers=cfg.NUM_WORKERS,pin_memory=device.type == "cuda",)
     model = build_model(test_data, device)
-    checkpoint = (
-        cfg.PROJECT_ROOT
-        / cfg.CHECKPOINT_DIR
-        / f"seed-{cfg.SEED}"
-        / "stage2"
-        / "model_best.pth"
-    )
+    checkpoint = (cfg.PROJECT_ROOT / cfg.CHECKPOINT_DIR / f"seed-{cfg.SEED}" / "stage2" / "model_best.pth")
     if not checkpoint.is_file():
         raise FileNotFoundError("Run `python tr_stage2.py` before inference")
     saved_state = torch.load(checkpoint, map_location=device)
@@ -82,13 +66,8 @@ def main() -> None:
     event_batches = []
     step_batches = []
     with torch.no_grad():
-        for forcing, context, target, _, _, event_index, target_step in tqdm(
-            loader, desc="test inference"
-        ):
-            prediction = model(
-                forcing.to(device, non_blocking=True),
-                context.to(device, non_blocking=True),
-            )
+        for forcing, context, target, _, _, event_index, target_step in tqdm(loader, desc="test inference"):
+            prediction = model(forcing.to(device, non_blocking=True), context.to(device, non_blocking=True),)
             predicted_batches.append(prediction.cpu().numpy())
             observed_batches.append(target.numpy())
             event_batches.append(event_index.numpy())
