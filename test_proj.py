@@ -12,7 +12,7 @@ from tqdm import tqdm
 
 import cfg
 from dataset import load_split
-from models.unet_plus import Pred_model
+from models.SNetpp import Pred_model
 
 
 def regression_metrics(
