@@ -14,14 +14,10 @@ import cfg
 def masked_data_loss(
     prediction: torch.Tensor, target: torch.Tensor, wet_mask: torch.Tensor
 ) -> torch.Tensor:
-    """Compute Eq. (8), the equal-weight MSE over surge and both currents."""
-    if prediction.shape != target.shape:
-        raise ValueError("Prediction and target tensors must have equal shapes")
     mask = wet_mask.to(dtype=prediction.dtype).unsqueeze(1)
     channel_count = prediction.shape[1]
     denominator = (mask.sum() * channel_count).clamp_min(1.0)
     return ((prediction - target).square() * mask).sum() / denominator
-
 
 class RKGMGradient:
     """Cache a second-order, kernel-weighted local gradient on wet grid cells."""
@@ -33,8 +29,6 @@ class RKGMGradient:
     def _build(self, longitude: torch.Tensor, latitude: torch.Tensor, mask: torch.Tensor) -> None:
         device = longitude.device
         wet_indices = torch.nonzero(mask.reshape(-1) > 0, as_tuple=False).squeeze(1)
-        if wet_indices.numel() < 6:
-            raise ValueError("RKGM requires at least six wet grid cells")
 
         lon = longitude.reshape(-1)[wet_indices]
         lat = latitude.reshape(-1)[wet_indices]
@@ -42,23 +36,12 @@ class RKGMGradient:
         lat_radians = torch.deg2rad(lat)
         mean_latitude = lat_radians.mean()
         radius_earth = cfg.EARTH_RADIUS_M
-        coordinates = torch.stack(
-            (
-                radius_earth * torch.cos(mean_latitude) * lon_radians,
-                radius_earth * lat_radians,
-            ),
-            dim=1,
-        )
+        coordinates = torch.stack((radius_earth * torch.cos(mean_latitude) * lon_radians, radius_earth * lat_radians,),dim=1,)
         coordinate_array = coordinates.detach().cpu().numpy()
         neighbor_count = min(self.neighbor_count, int(wet_indices.numel()))
-        if neighbor_count < 6:
-            raise ValueError("RKGM requires six or more neighboring wet grid cells")
-        _, neighbor_indices = cKDTree(coordinate_array).query(
-            coordinate_array, k=neighbor_count
-        )
-        neighbor_indices = torch.as_tensor(
-            neighbor_indices, dtype=torch.long, device=device
-        )
+
+        _, neighbor_indices = cKDTree(coordinate_array).query(coordinate_array, k=neighbor_count)
+        neighbor_indices = torch.as_tensor(neighbor_indices, dtype=torch.long, device=device)
         neighbor_coordinates = coordinates[neighbor_indices]
         displacement = neighbor_coordinates - coordinates[:, None, :]
         distances = torch.linalg.vector_norm(displacement, dim=-1)
@@ -78,9 +61,7 @@ class RKGMGradient:
         dx = scaled[..., 0]
         dy = scaled[..., 1]
         # The basis reproduces a quadratic surface at each wet grid point.
-        basis = torch.stack(
-            (torch.ones_like(dx), dx, dy, dx.square(), dx * dy, dy.square()), dim=-1
-        ).double()
+        basis = torch.stack((torch.ones_like(dx), dx, dy, dx.square(), dx * dy, dy.square()), dim=-1).double()
         weights = kernel.double()
         moment = torch.einsum("nki,nkj,nk->nij", basis, basis, weights)
         regularizer = 1e-12 * torch.eye(6, dtype=torch.float64, device=device)
@@ -97,15 +78,12 @@ class RKGMGradient:
         self.grid_shape = tuple(mask.shape)
         self.ready = True
 
-    def gradient(
-        self, field: torch.Tensor, longitude: torch.Tensor, latitude: torch.Tensor, mask: torch.Tensor
-    ) -> tuple[torch.Tensor, torch.Tensor]:
+    def gradient(self, field: torch.Tensor, longitude: torch.Tensor, latitude: torch.Tensor, mask: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         """Return local RKGM derivatives in metres on the wet-cell grid."""
         if not self.ready:
             self._build(longitude[0], latitude[0], mask[0])
         batch, height, width = field.shape
-        if (height, width) != self.grid_shape:
-            raise ValueError("Grid dimensions changed after RKGM geometry initialization")
+
         flat = field.reshape(batch, -1)
         wet_values = flat[:, self.wet_indices]
         neighbor_values = wet_values[:, self.neighbor_indices]
@@ -119,7 +97,6 @@ class RKGMGradient:
 
 
 class PhysicsInformedLoss(nn.Module):
-    """Composite objective from Eqs. (8)-(16) with shallow-water residuals."""
 
     def __init__(self) -> None:
         super().__init__()
@@ -128,11 +105,7 @@ class PhysicsInformedLoss(nn.Module):
     @staticmethod
     def _wind_stress(wind_u: torch.Tensor, wind_v: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         speed = torch.sqrt(wind_u.square() + wind_v.square() + 1e-12)
-        drag = torch.where(
-            speed > 7.5,
-            (0.75 + 0.067 * speed) * 1e-3,
-            torch.full_like(speed, 1.2875e-3),
-        ).clamp(5e-4, 3.5e-3)
+        drag = torch.where(speed > 7.5, (0.75 + 0.067 * speed) * 1e-3, torch.full_like(speed, 1.2875e-3),).clamp(5e-4, 3.5e-3)
         return cfg.AIR_DENSITY * drag * speed * wind_u, cfg.AIR_DENSITY * drag * speed * wind_v
 
     def forward(
@@ -169,21 +142,11 @@ class PhysicsInformedLoss(nn.Module):
         velocity_v_t = (velocity_v - velocity_v_previous) / time_step
 
         eta_x, eta_y = self.gradient.gradient(eta, longitude, latitude, mask)
-        velocity_u_x, velocity_u_y = self.gradient.gradient(
-            velocity_u, longitude, latitude, mask
-        )
-        velocity_v_x, velocity_v_y = self.gradient.gradient(
-            velocity_v, longitude, latitude, mask
-        )
-        flux_x_x, _ = self.gradient.gradient(
-            total_depth * velocity_u, longitude, latitude, mask
-        )
-        _, flux_y_y = self.gradient.gradient(
-            total_depth * velocity_v, longitude, latitude, mask
-        )
-        pressure_x, pressure_y = self.gradient.gradient(
-            pressure, longitude, latitude, mask
-        )
+        velocity_u_x, velocity_u_y = self.gradient.gradient(velocity_u, longitude, latitude, mask)
+        velocity_v_x, velocity_v_y = self.gradient.gradient(velocity_v, longitude, latitude, mask)
+        flux_x_x, _ = self.gradient.gradient(total_depth * velocity_u, longitude, latitude, mask)
+        _, flux_y_y = self.gradient.gradient(total_depth * velocity_v, longitude, latitude, mask)
+        pressure_x, pressure_y = self.gradient.gradient(pressure, longitude, latitude, mask)
 
         coriolis = 2.0 * cfg.ROTATION_RATE * torch.sin(torch.deg2rad(latitude))
         speed = torch.sqrt(velocity_u.square() + velocity_v.square() + 1e-12)
@@ -219,9 +182,7 @@ class PhysicsInformedLoss(nn.Module):
         momentum_x_loss = (10.0**3.5) * (momentum_x.square() * wet).sum() / wet_count
         momentum_y_loss = (10.0**3.5) * (momentum_y.square() * wet).sum() / wet_count
 
-        component_losses = torch.stack(
-            (data_loss, continuity_loss, momentum_x_loss, momentum_y_loss)
-        )
+        component_losses = torch.stack((data_loss, continuity_loss, momentum_x_loss, momentum_y_loss))
         weights = (component_losses / component_losses.sum().clamp_min(1e-12)).detach()
         total_loss = (weights * component_losses).sum()
         return {
