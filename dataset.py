@@ -63,7 +63,6 @@ def _training_statistics(
 
 
 def _select_training_events() -> tuple[tuple[str, ...], tuple[str, ...]]:
-    """Split the 77 pre-test events deterministically at the event level."""
     generator = np.random.default_rng(cfg.SEED)
     permutation = generator.permutation(len(cfg.TRAIN_VALIDATION_IDS))
     train_count = round(len(cfg.TRAIN_VALIDATION_IDS) * cfg.TRAIN_FRACTION)
@@ -256,7 +255,6 @@ class StormDataset(Dataset):
         )
 
 def load_split(split: str) -> StormDataset:
-    """Construct a dataset from the prepared, repository-relative artifacts."""
     return StormDataset(split)
 
 if __name__ == "__main__":
