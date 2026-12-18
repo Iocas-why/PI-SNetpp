@@ -26,9 +26,7 @@ class SpatialAttention3D(nn.Module):
 
     def __init__(self, kernel_size: int = 7) -> None:
         super().__init__()
-        self.convolution = nn.Conv3d(
-            2, 1, kernel_size=kernel_size, padding=kernel_size // 2, bias=False
-        )
+        self.convolution = nn.Conv3d(2, 1, kernel_size=kernel_size, padding=kernel_size // 2, bias=False)
 
     def forward(self, value: torch.Tensor) -> torch.Tensor:
         average = value.mean(dim=1, keepdim=True)
