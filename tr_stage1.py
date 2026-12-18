@@ -1,4 +1,4 @@
-﻿"""Stage 1: train PI-SNet++ using the manuscript data-fidelity objective."""
+"""Stage 1: train PI-SNet++ using the manuscript data-fidelity objective."""
 from __future__ import annotations
 
 import json
