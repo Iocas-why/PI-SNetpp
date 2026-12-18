@@ -1,4 +1,4 @@
-﻿"""Data and shallow-water residual losses used by the two training stages."""
+"""Data and shallow-water residual losses used by the two training stages."""
 from __future__ import annotations
 
 import math
@@ -11,9 +11,7 @@ from torch import nn
 import cfg
 
 
-def masked_data_loss(
-    prediction: torch.Tensor, target: torch.Tensor, wet_mask: torch.Tensor
-) -> torch.Tensor:
+def masked_data_loss(prediction: torch.Tensor, target: torch.Tensor, wet_mask: torch.Tensor) -> torch.Tensor:
     mask = wet_mask.to(dtype=prediction.dtype).unsqueeze(1)
     channel_count = prediction.shape[1]
     denominator = (mask.sum() * channel_count).clamp_min(1.0)
