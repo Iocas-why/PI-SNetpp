@@ -135,3 +135,4 @@ class Pred_model(nn.Module):
         node_0_3 = self.node_0_3(self._concatenate(self.up_0_3(node_1_2),self.attention_0(node_0_0),self.attention_0(node_0_1),self.attention_0(node_0_2),))
         prediction = self.output_projection(self.output_reduce(node_0_3))
         return prediction.squeeze(2)
+
