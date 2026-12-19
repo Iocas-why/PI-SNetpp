@@ -2,7 +2,6 @@
 import torch
 from torch import nn
 
-
 class SwitchNorm3d(nn.Module):
     """Blend instance and layer statistics with learnable normalized weights."""
 
