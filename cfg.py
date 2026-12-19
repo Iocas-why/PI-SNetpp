@@ -1,4 +1,4 @@
-from pathlib import Path
+﻿from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 RAW_DATA_DIR = Path("data/raw")
@@ -6,13 +6,17 @@ GRID_FILE = Path("data/grid/grd1_train.mat")
 PROCESSED_DATA_DIR = Path("data/processed")
 OUTPUT_DIR = Path("outputs")
 CHECKPOINT_DIR = Path("checkpoints")
-LOG_DIR = Path("logs")
 
 SEED = 345
+# Set the output directory name manually for this experiment.
+RUN_NAME = f"2026-12-17_{SEED}"
 INPUT_HOURS = 24
-TRAIN_FRACTION = 0.8
+TRAIN_FRACTION = 0.8  # Fraction of events assigned to training.
 BATCH_SIZE = 16
-EPOCHS = 500
+EPOCHS = 100
+
+USE_PHYSICS = False
+PHYSICS_EPOCHS = 400
 LEARNING_RATE = 1e-3
 DROPOUT_RATE = 0.2
 NUM_WORKERS = 0

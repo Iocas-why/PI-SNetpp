@@ -1,4 +1,4 @@
-"""Learned Fourier convolution over hourly input sequences."""
+﻿"""Learned Fourier convolution over hourly input sequences."""
 import torch
 from torch import nn
 

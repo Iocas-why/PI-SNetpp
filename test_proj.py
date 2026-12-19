@@ -1,4 +1,4 @@
-from __future__ import annotations
+﻿from __future__ import annotations
 
 import numpy as np
 import torch
@@ -25,9 +25,9 @@ def main() -> None:
     test_data = load_split("test")
     loader = DataLoader(test_data,batch_size=cfg.BATCH_SIZE,shuffle=False,num_workers=cfg.NUM_WORKERS,pin_memory=device.type == "cuda",)
     model = build_model(test_data, device)
-    checkpoint = (cfg.PROJECT_ROOT / cfg.CHECKPOINT_DIR / f"seed-{cfg.SEED}" / "stage2" / "model_best.pth")
+    checkpoint = (cfg.PROJECT_ROOT / cfg.CHECKPOINT_DIR / cfg.RUN_NAME / "model_best.pth")
     if not checkpoint.is_file():
-        raise FileNotFoundError("Run `python tr_stage2.py` before inference")
+        raise FileNotFoundError("Run `python train.py` before inference")
     saved_state = torch.load(checkpoint, map_location=device)
     model.load_state_dict(saved_state["model"])
     model.eval()
@@ -67,7 +67,7 @@ def main() -> None:
         time.append(np.asarray(test_data.times[int(event["offset"]) + steps]))
         cursor = end
 
-    output_dir = cfg.PROJECT_ROOT / cfg.OUTPUT_DIR / f"seed-{cfg.SEED}" / "test"
+    output_dir = cfg.PROJECT_ROOT / cfg.OUTPUT_DIR / cfg.RUN_NAME / "test"
     output_dir.mkdir(parents=True, exist_ok=True)
     savemat(output_dir / "predict.mat", {"predict": predict.transpose(1, 2, 0)})
     savemat(output_dir / "testout.mat", {"testout": testout.transpose(1, 2, 0)})
