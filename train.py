@@ -1,4 +1,3 @@
-﻿"""Train SNet++ with optional physics-informed fine-tuning."""
 from __future__ import annotations
 
 import math
