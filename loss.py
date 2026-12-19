@@ -1,4 +1,3 @@
-﻿"""Data and shallow-water residual losses used by the two training stages."""
 from __future__ import annotations
 
 import math
