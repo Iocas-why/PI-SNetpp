@@ -2,7 +2,6 @@
 import torch
 from torch import nn
 
-
 class SpectralConv1d(nn.Module):
     """Apply a learned channel transform to the selected real-FFT modes."""
 
