@@ -19,7 +19,6 @@ def build_model(dataset, device: torch.device) -> Pred_model:
     )
     return model.to(device)
 
-
 def main() -> None:
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     test_data = load_split("test")
