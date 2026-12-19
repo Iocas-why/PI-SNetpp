@@ -2,7 +2,6 @@
 import torch
 from torch import nn
 
-
 class ChannelAttention3D(nn.Module):
     """Learn channel weights from pooled spatiotemporal features."""
 
