@@ -174,9 +174,9 @@ class PhysicsInformedLoss(nn.Module):
 
         wet = mask.to(dtype=prediction.dtype)
         wet_count = wet.sum().clamp_min(1.0)
-        continuity_loss = 1e3 * (continuity.square() * wet).sum() / wet_count
-        momentum_x_loss = 5e3 * (momentum_x.square() * wet).sum() / wet_count
-        momentum_y_loss = 5e3 * (momentum_y.square() * wet).sum() / wet_count
+        continuity_loss = 5e2 * (continuity.square() * wet).sum() / wet_count
+        momentum_x_loss = 1e3 * (momentum_x.square() * wet).sum() / wet_count
+        momentum_y_loss = 1e3 * (momentum_y.square() * wet).sum() / wet_count
 
         component_losses = torch.stack((data_loss, continuity_loss, momentum_x_loss, momentum_y_loss))
         weights = (component_losses / component_losses.sum().clamp_min(1e-12)).detach()
