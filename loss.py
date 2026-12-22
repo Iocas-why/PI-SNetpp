@@ -101,7 +101,7 @@ class PhysicsInformedLoss(nn.Module):
     @staticmethod
     def _wind_stress(wind_u: torch.Tensor, wind_v: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         speed = torch.sqrt(wind_u.square() + wind_v.square() + 1e-12)
-        drag = torch.where(speed > 7.5, (0.75 + 0.067 * speed) * 1e-3, torch.full_like(speed, 1.2875e-3),).clamp(5e-4, 3.5e-3)
+        drag = torch.where(speed > 7.5, (0.75 + 0.067 * speed) * 1e-3, torch.full_like(speed, 1.2875e-3),).clamp(5e-4, 3e-3)
         return cfg.AIR_DENSITY * drag * speed * wind_u, cfg.AIR_DENSITY * drag * speed * wind_v
 
     def forward(
